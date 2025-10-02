@@ -11,6 +11,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "SampleApp", "SampleApp\Samp
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Juggernaut.Benchmark", "Juggernaut.Benchmark\Juggernaut.Benchmark.csproj", "{085FE219-27ED-4ED8-9362-CCAF99C2EF25}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "Juggernaut.Performance", "Juggernaut.Performance\Juggernaut.Performance.csproj", "{5503BCA8-AF32-4885-A820-9E663B3DA6C0}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -33,6 +35,10 @@ Global
 		{085FE219-27ED-4ED8-9362-CCAF99C2EF25}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{085FE219-27ED-4ED8-9362-CCAF99C2EF25}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{085FE219-27ED-4ED8-9362-CCAF99C2EF25}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5503BCA8-AF32-4885-A820-9E663B3DA6C0}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5503BCA8-AF32-4885-A820-9E663B3DA6C0}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5503BCA8-AF32-4885-A820-9E663B3DA6C0}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5503BCA8-AF32-4885-A820-9E663B3DA6C0}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

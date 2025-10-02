@@ -52,7 +52,7 @@ public sealed class BlockingSlimProducerConsumerBarrier : IProducerConsumerBarri
         var data = Interlocked.CompareExchange(ref _data, 0, 0);
         var completed = (data & CompletedMask) > 0;
         availableIndex = (int)(data & IndexMask);
-        if (availableIndex <= waitForIndex)
+        if (availableIndex >= waitForIndex)
             return completed;
 
         while (true)
@@ -68,7 +68,7 @@ public sealed class BlockingSlimProducerConsumerBarrier : IProducerConsumerBarri
                     data = Interlocked.CompareExchange(ref _data, 0, 0);
                     completed = (data & CompletedMask) > 0;
                     availableIndex = (int)(data & IndexMask);
-                    if (availableIndex <= waitForIndex)
+                    if (availableIndex >= waitForIndex)
                         return completed;
 
                     Monitor.Enter(_lock, ref lockTaken);
