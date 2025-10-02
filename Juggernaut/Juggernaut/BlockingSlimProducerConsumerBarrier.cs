@@ -114,8 +114,6 @@ public sealed class BlockingSlimProducerConsumerBarrier : IProducerConsumerBarri
             }
 
             var completed = (_data & CompletedMask) > 0;
-            var availableIndex = (int)(_data & IndexMask);
-
             if (completed)
                 return;
 
