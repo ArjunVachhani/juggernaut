@@ -1,30 +1,67 @@
 ﻿namespace Juggernaut;
 
-internal class BlockingProducerConsumerCounter
+internal class BlockingProducerConsumerCounter : IProducerConsumerCounter
 {
+    private const string CompletedErrorMessage = "BlockingProducerConsumerCounter already completed.";
     private readonly object _lock = new object();
     private int _counter;
-    private bool _waiting;
+    private int _waiting;
     private bool _completed;
 
-    public void Produce(int itemsProduced = 1)
+    public void Produce()
     {
         lock (_lock)
         {
-            _counter += itemsProduced;
-            if (_waiting)
+            if (_completed)
+                throw new JuggernautException(CompletedErrorMessage);
+
+            _counter++;
+            if (_waiting > 0)
             {
-                _waiting = false;
-                Monitor.PulseAll(_lock);
+                _waiting--;
+                Monitor.Pulse(_lock);
             }
         }
     }
 
-    public void Consume(int consumedItems = 1)
+    public bool Consume()
     {
         lock (_lock)
         {
-            _counter -= consumedItems;
+            if (_counter > 0)
+            {
+                _counter--;
+                return true;
+            }
+            else if (!_completed)
+            {
+                _waiting++;
+                Monitor.Wait(_lock);
+                if (_counter > 0)
+                {
+                    _counter--;
+                    return true;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+            else
+                return false;
+        }
+    }
+
+    public void Complete()
+    {
+        lock (_lock)
+        {
+            if (!_completed)
+            {
+                _waiting = 0;
+                _completed = true;
+                Monitor.PulseAll(_lock);
+            }
         }
     }
 }

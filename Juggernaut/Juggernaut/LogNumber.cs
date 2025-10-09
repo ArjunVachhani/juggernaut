@@ -1,6 +1,7 @@
-﻿namespace Juggernaut
+﻿namespace Juggernaut;
+
+internal struct LogNumber
 {
-    internal class LogNumber
-    {
-    }
+    public int Term { get; set; }
+    public long Index { get; set; }
 }

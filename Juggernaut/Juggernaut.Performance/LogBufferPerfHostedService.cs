@@ -7,6 +7,7 @@ namespace Juggernaut.Performance;
 
 internal class LogBufferPerfHostedService : BackgroundService
 {
+    private readonly Barrier _barrier = new Barrier(2);
     private readonly LongHistogram _histogram = new LongHistogram(TimeStamp.Minutes(1), 3);
     private readonly LogBuffer<BusySpinProducerConsumerBarrier> _logBuffer = new LogBuffer<BusySpinProducerConsumerBarrier>();
     private const int MessageCount = 10_000_000;
@@ -20,8 +21,6 @@ internal class LogBufferPerfHostedService : BackgroundService
         reader.Name = "LogBufferReaderPerf";
         reader.Start(_logBuffer);
 
-        Thread.Sleep(1);
-
         Thread writer = new Thread(WriteLog);
         writer.Name = "LogBufferWriterPerf";
         writer.Start(_logBuffer);
@@ -32,15 +31,17 @@ internal class LogBufferPerfHostedService : BackgroundService
         return Task.CompletedTask;
     }
 
-    static void WriteLog(object? state)
+    void WriteLog(object? state)
     {
         if (state is LogBuffer<BusySpinProducerConsumerBarrier> logBufer)
         {
             Span<byte> bytes = new byte[MessageSize];
+            _barrier.SignalAndWait();
             for (int j = 1; j <= MessageCount; j++)
             {
                 BinaryPrimitives.WriteInt64LittleEndian(bytes, Stopwatch.GetTimestamp());
                 logBufer.WriteLog(bytes);
+                SpinMicroSeconds(1);
             }
         }
     }
@@ -49,12 +50,19 @@ internal class LogBufferPerfHostedService : BackgroundService
     {
         if (state is LogBuffer<BusySpinProducerConsumerBarrier> logBuffer)
         {
-            for (int j = 1; j <= MessageCount; j++)
+            _barrier.SignalAndWait();
+            for (int j = 1; j <= MessageCount;)
             {
-                logBuffer.ReadLog(out var log);
-                var result = BinaryPrimitives.ReadInt64LittleEndian(log.Slice(4));
-                long elapsed = (Stopwatch.GetTimestamp() - result) / TimeSpan.TicksPerMicrosecond;//result = start time
-                _histogram.RecordValue(elapsed);
+                logBuffer.ReadMultipleLog(out var logs);
+                while (logs.Length > 0)
+                {
+                    var logSize = BinaryPrimitives.ReadInt32LittleEndian(logs);
+                    var result = BinaryPrimitives.ReadInt64LittleEndian(logs.Slice(4));
+                    long elapsed = (Stopwatch.GetTimestamp() - result) / TimeSpan.TicksPerMicrosecond;//result = start time
+                    _histogram.RecordValue(elapsed);
+                    logs = logs.Slice(logSize + 12);
+                    j++;
+                }
             }
 
             var writer = new StringWriter();
@@ -63,6 +71,18 @@ internal class LogBufferPerfHostedService : BackgroundService
               writer,
               outputValueUnitScalingRatio: scalingRatio);
             Console.WriteLine(writer.ToString());
+        }
+    }
+
+    void SpinMicroSeconds(int microseconds)
+    {
+        var start = Stopwatch.GetTimestamp();
+        while (true)
+        {
+            Thread.SpinWait(10);
+            var spinUs = (Stopwatch.GetTimestamp() - start) / TimeSpan.TicksPerMicrosecond;
+            if (spinUs > microseconds)
+                return;
         }
     }
 }

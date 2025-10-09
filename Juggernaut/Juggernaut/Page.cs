@@ -90,6 +90,7 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
 
     private byte[]? _data;
     private int _referenceCount;
+    private bool _overWritten;
 
     public int PageIndex
     {
@@ -109,6 +110,8 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
     {
         var completed = _producerConsumerBarrier.Consume(startIndex, out var availableIndex);
         logs = new ReadOnlySpan<byte>(_data, startIndex, availableIndex - startIndex);
+        if (_overWritten)
+            throw new JuggernautException("Logs were overwritten");//TODO throw specialized exception
         return completed;
     }
 
@@ -123,6 +126,8 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
         }
         else
             log = ReadOnlySpan<byte>.Empty;
+        if (_overWritten)
+            throw new JuggernautException("Logs were overwritten");//TODO throw specialized exception
         return completed;
     }
 
@@ -144,6 +149,11 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
     public void Complete()
     {
         _producerConsumerBarrier.Complete();
+    }
+
+    public void MarkOverwritten()
+    {
+        _overWritten = true;
     }
 
     public void IncrementReferenceCount()
