@@ -15,7 +15,7 @@ internal sealed class LogBuffer<T> where T : IProducerConsumerBarrier, new()
     {
         var page = new Page<T>(0);
         _writerPageReference.Load(page);
-        _cache.Put(0, page);
+        _cache.Put(page);
         _readerPageReference.Load(page);
         _busySpinProducerConsumerCounter.Produce();
     }
@@ -56,9 +56,8 @@ internal sealed class LogBuffer<T> where T : IProducerConsumerBarrier, new()
     {
         var newPageIndex = _writerPageReference.PageIndex + 1;
         var newPage = new Page<T>(newPageIndex);
-        _cache.Put(newPageIndex, newPage);
+        _cache.Put(newPage);
         _writerPageReference.Complete();
-        _writerPageReference.Release();
         _writerPageReference.Load(newPage);
         _writerBytesStart = 0;
         _busySpinProducerConsumerCounter.Consume();
@@ -69,7 +68,6 @@ internal sealed class LogBuffer<T> where T : IProducerConsumerBarrier, new()
     {
         var nextPageIndex = _readerPageReference.PageIndex + 1;
         var nextPage = _cache.Get(nextPageIndex) ?? throw new JuggernautException("Page Expected");
-        _readerPageReference.Release();
         _readerPageReference.Load(nextPage);
         _readerBytesStart = 0;
         _busySpinProducerConsumerCounter.Produce();

@@ -2,22 +2,20 @@
 
 internal class LogWriter<T> : IDisposable where T : IProducerConsumerBarrier, new()
 {
-    private readonly PageReference<T> _pageReference;
-    private int _availableBytes = Constants.PageSize;
+    private TermFileWriter<T> _termFileWriter;
+    private int _term;
 
     public LogWriter()
     {
-        _pageReference = new PageReference<T>();
     }
 
     public void Dispose()
     {
-        _pageReference.Dispose();
+        _termFileWriter.Dispose();
     }
 
     public void RemoveLogs(LogNumber startingLogNumber)
     {
-
     }
 
     public void WriteLog(LogNumber logNumber, ReadOnlySpan<byte> bytes)
@@ -26,23 +24,20 @@ internal class LogWriter<T> : IDisposable where T : IProducerConsumerBarrier, ne
         {
         }
         else if (logNumber.Term < _term)
-            throw new JuggernautException(
+            throw new JuggernautException();
 
-        if (_availableBytes > bytes.Length + 12)
-        {
-            _pageReference.WriteLog(Constants.PageSize - _availableBytes, logNumber.Index, bytes);
-        }
-        else
-        {
-
-        }
+        _termFileWriter.WriteLog(logNumber.Index, bytes);
     }
 
-    public void WriteMultipleLog(int logsTerm, ReadOnlySpan<byte> bytes)
+    public void WriteMultipleLog(int logsTerm, long firstLogIndex, long lastLogIndex, ReadOnlySpan<byte> bytes)
     {
         if (logsTerm > _term)
         {
 
         }
+        else if (logsTerm < _term)
+            throw new JuggernautException();
+
+        _termFileWriter.WriteMultipleLog(firstLogIndex, lastLogIndex, bytes);
     }
 }

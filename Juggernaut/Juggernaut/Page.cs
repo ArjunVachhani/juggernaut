@@ -24,27 +24,19 @@ internal class PageReference<T> : IDisposable where T : IProducerConsumerBarrier
 
     public void Load(Page<T> page)
     {
-        if (_page == null)
-        {
-            page.IncrementReferenceCount();
-            _page = page;
-        }
-        else
-            throw new JuggernautException("Page is already loaded.");
+        if (_page != null)
+            _page.Dispose();
+
+        _page = page;
     }
 
-    public void Release()
+    public void Dispose()
     {
         if (_page != null)
         {
             _page.Dispose();
             _page = null;
         }
-    }
-
-    public void Dispose()
-    {
-        Release();
     }
 
     public bool TryReadMultipleLogs(int startIndex, out ReadOnlySpan<byte> logs)
@@ -108,7 +100,8 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
 
     public bool TryReadMultipleLogs(int startIndex, out ReadOnlySpan<byte> logs)
     {
-        var completed = _producerConsumerBarrier.Consume(startIndex, out var availableIndex);
+        // why startIndex + 1? read explanation in TryReadOneLog
+        var completed = _producerConsumerBarrier.Consume(startIndex + 1, out var availableIndex);
         logs = new ReadOnlySpan<byte>(_data, startIndex, availableIndex - startIndex);
         if (_overWritten)
             throw new JuggernautException("Logs were overwritten");//TODO throw specialized exception
@@ -117,7 +110,12 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
 
     public bool TryReadOneLog(int startIndex, out ReadOnlySpan<byte> log)
     {
-        var completed = _producerConsumerBarrier.Consume(startIndex + 1, out var availableIndex);//HACK [startIndex + 1], 0 is considered already published 
+        // why startIndex + 1? we should wait for atleast 1 bytes from where we want to read.
+        // if we have not consumed any bytes, startIndex = 0, _producerConsumerBarrier.Consume would immediatly return if we ask for 0.
+        // in each log we should have atleast 1 bytes, so we ask startIndex + 1
+        // If we have consumed some bytes lets say 10. in that case _producerConsumerBarrier.Consume would immediatly return if we ask for 10.
+        // same as above, we dont have any data to read. so it should say startIndex + 1
+        var completed = _producerConsumerBarrier.Consume(startIndex + 1, out var availableIndex);
         if (availableIndex - startIndex >= 12)
         {
             var span = new ReadOnlySpan<byte>(_data, startIndex, availableIndex - startIndex);
@@ -158,7 +156,11 @@ internal sealed class Page<T> : IDisposable where T : IProducerConsumerBarrier, 
 
     public void IncrementReferenceCount()
     {
-        Interlocked.Increment(ref _referenceCount);
+        var newVal = Interlocked.Increment(ref _referenceCount);
+        if (newVal == 1)
+        {
+            throw new JuggernautException("Disposed Page is referenced.");
+        }
     }
 
     public void Dispose()

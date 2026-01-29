@@ -4,6 +4,7 @@ namespace Juggernaut;
 
 internal class TermPageCache<T> : IDisposable where T : IProducerConsumerBarrier, new()
 {
+    private int _locked = 0;
     private readonly Page<T>?[] _cache = new Page<T>[Constants.TermPageCacheSize];
 
     public int Capacity
@@ -15,23 +16,52 @@ internal class TermPageCache<T> : IDisposable where T : IProducerConsumerBarrier
     public Page<T>? Get(int pageIndex)
     {
         var arrayIndex = pageIndex % Constants.TermPageCacheSize;
-        var page = Interlocked.CompareExchange(ref _cache[arrayIndex], null, null);
-        return page?.PageIndex == pageIndex ? page : null;
+        Lock();
+        var page = _cache[arrayIndex];
+        if (page?.PageIndex == pageIndex)
+        {
+            page.IncrementReferenceCount();
+            Unlock();
+            return page;
+        }
+        else
+        {
+            Unlock();
+            return null;
+        }
     }
 
-    public void Put(int pageIndex, Page<T> page)
+    public void Put(Page<T> page)
     {
-        var arrayIndex = pageIndex % Constants.TermPageCacheSize;
-        var replacedPage = Interlocked.Exchange(ref _cache[arrayIndex], page);
-        replacedPage?.Dispose();
+        var arrayIndex = page.PageIndex % Constants.TermPageCacheSize;
+        page.IncrementReferenceCount();
+        Lock();
+        _cache[arrayIndex]?.Dispose();
+        _cache[arrayIndex] = page;
+        Unlock();
     }
 
     public void Dispose()
     {
+        Lock();
         for (int i = 0; i < Constants.TermPageCacheSize; i++)
         {
-            var actualPage = Interlocked.Exchange(ref _cache[i], null);
-            actualPage?.Dispose();
+            _cache[i]?.Dispose();
+            _cache[i] = null;
         }
+        Unlock();
+    }
+
+    private void Lock()
+    {
+        while (Interlocked.CompareExchange(ref _locked, 1, 0) != 0)
+        {
+            Thread.SpinWait(Constants.ThreadSpinInterationPer100Nanos / 5);
+        }
+    }
+
+    private void Unlock()
+    {
+        Interlocked.Exchange(ref _locked, 0);
     }
 }

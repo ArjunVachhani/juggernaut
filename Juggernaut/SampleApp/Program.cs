@@ -1,4 +1,6 @@
-﻿namespace SampleApp;
+﻿using System.Diagnostics;
+
+namespace SampleApp;
 
 internal class Program
 {

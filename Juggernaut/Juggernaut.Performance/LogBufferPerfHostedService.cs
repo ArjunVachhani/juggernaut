@@ -9,7 +9,7 @@ internal class LogBufferPerfHostedService : BackgroundService
 {
     private readonly Barrier _barrier = new Barrier(2);
     private readonly LongHistogram _histogram = new LongHistogram(TimeStamp.Minutes(1), 3);
-    private readonly LogBuffer<BusySpinProducerConsumerBarrier> _logBuffer = new LogBuffer<BusySpinProducerConsumerBarrier>();
+    private readonly LogBuffer<BlockingSlimProducerConsumerBarrier> _logBuffer = new LogBuffer<BlockingSlimProducerConsumerBarrier>();
     private const int MessageCount = 10_000_000;
     private const int MessageSize = 256;
 
@@ -33,7 +33,7 @@ internal class LogBufferPerfHostedService : BackgroundService
 
     void WriteLog(object? state)
     {
-        if (state is LogBuffer<BusySpinProducerConsumerBarrier> logBufer)
+        if (state is LogBuffer<BlockingSlimProducerConsumerBarrier> logBufer)
         {
             Span<byte> bytes = new byte[MessageSize];
             _barrier.SignalAndWait();
@@ -48,7 +48,7 @@ internal class LogBufferPerfHostedService : BackgroundService
 
     void ReadLog(object? state)
     {
-        if (state is LogBuffer<BusySpinProducerConsumerBarrier> logBuffer)
+        if (state is LogBuffer<BlockingSlimProducerConsumerBarrier> logBuffer)
         {
             _barrier.SignalAndWait();
             for (int j = 1; j <= MessageCount;)
